@@ -187,7 +187,7 @@ def forward_rate_from_df(t1, t2, df1, df2):
 CUBIC_SPLINE = CubicSpline(
     MARKET_TERMS,
     MARKET_ZERO,
-    bc_type="not-to-knot"
+    bc_type="not-a-knot"
 )
 
 
