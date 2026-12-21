@@ -6,7 +6,7 @@ Purpose
 -------
 Build and validate a hybrid zero curve:
 
-    Liquid market range  : Natural cubic spline
+    Liquid market range  : not-a-knot cubic spline
     Transition range     : Cubic Hermite blend
     Long-end extrapolation: Extended Nelson-Siegel
 
@@ -121,6 +121,7 @@ TAU2_MIN, TAU2_MAX = 0.10, 50.0
 # we can give more importance to the 10Y/20Y/30Y market nodes.
 #
 # You can change all weights to 1.0 for ordinary unweighted OLS.
+# In the Excel LDI file the weights are (1/t)/Sum(1/t) for t=1..30Y.
 #
 CALIBRATION_WEIGHTS = np.array(
     [1, 1, 1, 1, 1, 2, 4, 6],
@@ -173,14 +174,14 @@ def forward_rate_from_df(t1, t2, df1, df2):
 
 
 # ==============================================================
-# 3. NATURAL CUBIC SPLINE ON THE LIQUID RANGE
+# 3. NOT-A-KNOT CUBIC SPLINE ON THE LIQUID RANGE
 # ==============================================================
 
 # The spline EXACTLY reproduces the observed market nodes.
 # We use a not-a-knot ( instead of natural) spline for transparency:
 #
-#     z''(first node) = 0
-#     z''(last node)  = 0
+#     z''(first node) = 0 " Slope is constant before and "
+#     z''(last node)  = 0  after the first and the last node"
 #
 # If the SOA workbook uses another boundary condition,
 # change this specification accordingly.
@@ -188,6 +189,8 @@ CUBIC_SPLINE = CubicSpline(
     MARKET_TERMS,
     MARKET_ZERO,
     bc_type="not-a-knot"
+
+    """CUBIC_SPLINE is a function that fits cubic functions per slice"""
 )
 
 
@@ -197,6 +200,8 @@ def cubic_spline_zero(term):
 
     IMPORTANT:
     Use this function only inside the liquid market range.
+     We use the fitted CUBIC_SPLINE to interpolate the non market nodes
+     term here is any nodes in the liquid market range
     """
     return CUBIC_SPLINE(np.asarray(term, dtype=float))
 
@@ -207,7 +212,7 @@ def cubic_spline_zero(term):
 
 def ns_loading_1(term, tau):
     """
-    Slope loading:
+    Slope loading linked to Beta1 ( short terms):
 
         L1(t,tau) = [1 - exp(-t/tau)] / (t/tau)
 
@@ -216,7 +221,14 @@ def ns_loading_1(term, tau):
     term = np.asarray(term, dtype=float)
     x = term / tau
 
+    """Here we create the vector that will contains the L1 for each term"""
     result = np.empty_like(x, dtype=float)
+    """
+    As we devide by x , we need to be careful about the 
+    absolute value of x that is samller then 0.1.
+    For these smaller value we suppose that the L1 converge toward 1
+    elsewhere (~small) we calculate normally the L1
+    """
 
     small = np.abs(x) < 1e-10
 
@@ -230,11 +242,11 @@ def ns_loading_1(term, tau):
 
 def ns_loading_2(term, tau):
     """
-    Curvature loading:
+    Curvature loading linked to Beta2 (Medium terms):
 
         L2(t,tau)
         = [1 - exp(-t/tau)]/(t/tau) - exp(-t/tau)
-
+        =L1()- exp(-t/tau)
     Limit as t -> 0 is 0.
     """
     term = np.asarray(term, dtype=float)
