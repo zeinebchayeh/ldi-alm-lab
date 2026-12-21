@@ -190,7 +190,7 @@ CUBIC_SPLINE = CubicSpline(
     MARKET_ZERO,
     bc_type="not-a-knot"
 
-    """CUBIC_SPLINE is a function that fits cubic functions per slice"""
+    #CUBIC_SPLINE is a function that fits cubic functions per slice
 )
 
 
